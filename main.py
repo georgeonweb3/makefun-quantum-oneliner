@@ -25,10 +25,12 @@ Gates enforced before writing (all must pass, else exit 1):
   * single line: no newline or carriage return anywhere;
   * no control characters (C0 controls or DEL);
   * no Unicode line/paragraph separators (U+2028/U+2029), zero-width
-    or format characters (U+200B-U+200D, U+FEFF), C1 controls
+    or format characters (U+200B-U+200D, U+FEFF), bidirectional
+    controls (U+202A-U+202E, U+2066-U+2069), C1 controls
     (U+0080-U+009F), or Unicode space separators (U+00A0, U+2000-
-    U+200A, U+202F, U+205F, U+3000) - invisible padding and visual
-    line breaks the plain newline check would miss;
+    U+200A, U+202F, U+205F, U+3000) - invisible padding, visual
+    line breaks, and text-direction spoofing the plain newline
+    check would miss;
   * at most 200 characters (conservative one-liner envelope; the
     joke itself is 124);
   * UTF-8 encodable (strict encode, surrogates rejected).
@@ -72,7 +74,9 @@ def validate(line):
             return f"entry contains control character U+{code:04X}"
     # Invisible/format characters: Unicode line/paragraph separators
     # render as line breaks the \n check misses, zero-width and BOM
-    # characters pad invisibly, C1 controls (including NEL U+0085,
+    # characters pad invisibly, bidirectional controls (embeddings,
+    # overrides, isolates) can visually reorder the judged text
+    # without changing its bytes, C1 controls (including NEL U+0085,
     # another line break) are not printable text, and Unicode space
     # separators pad without a plain space. None can appear in a
     # clean single line.
@@ -82,6 +86,8 @@ def validate(line):
             return f"entry contains unicode line separator U+{code:04X}"
         if code in (0x200B, 0x200C, 0x200D, 0xFEFF):
             return f"entry contains zero-width/format character U+{code:04X}"
+        if 0x202A <= code <= 0x202E or 0x2066 <= code <= 0x2069:
+            return f"entry contains bidirectional control character U+{code:04X}"
         if 0x80 <= code <= 0x9F:
             return f"entry contains C1 control character U+{code:04X}"
         if code == 0x00A0 or 0x2000 <= code <= 0x200A or code in (0x202F, 0x205F, 0x3000):
